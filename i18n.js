@@ -86,6 +86,8 @@ window.OC_EN = {
   "Нова серія · {d}": "New episode · {d}",
   "Нове": "New", "Є нові": "Has new titles",
   "Дивитись сезон {n}": "Watch season {n}",
+  "Дивитись далі": "Continue watching",
+  "Нові серії": "New episodes",
   "Почали дивитись": "Started watching",
   "Усе переглянули — позначити серіал": "Finished — mark the series as watched",
   "Ви наздогнали серіал.": "You’re all caught up.",

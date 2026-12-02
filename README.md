@@ -21,12 +21,17 @@ A private, shared watchlist for Aleks and Alina.
   (TMDB data, refreshed in the background: series daily, films every few days).
 - **Що дивимось?** — the dice button picks a random title from Погоджені, following the Усі / Фільми / Серіали filter.
 - **Series tracking:** «Почали дивитись» moves a series to the Дивимось tab, where you pick the season and episode and
-  tap «Переглянули серію» to move on. Badges show upcoming and newly released seasons.
+  tap «Переглянули серію» to move on. Badges show upcoming and newly released seasons, and new episodes of a season you
+  had caught up on («Нові серії» → «Дивитись далі» picks up at the first episode you haven't seen).
+- **New episodes and seasons, checked on the server:** once a day (17:00 UTC) the database runs the `series-watch`
+  function, which refreshes every series from TMDB and sends a phone notification to both of you when a series in
+  «Переглянуті» gets a new episode or season, or a series in «Дивимось» that you had caught up on gets a new episode.
+  Works even if nobody opens the site. Each release is announced once.
 - **Рекомендовані:** suggestions from TMDB based on titles you rated 7+ or both agreed on; add them in one tap or hide them.
 - **Статистика** (account menu): totals, hours, average ratings, how often you agree, top genres, titles per month.
 - **Notifications:** a short message on the site when the other person adds, votes, rates or deletes something, a
   «Нове» badge on titles they added since your last visit, and optional phone notifications (account menu) when
-  the other person adds or deletes a title.
+  the other person adds or deletes a title, and for new episodes and seasons (see above).
 - **Installable:** add it to the home screen to open it like an app.
 - **Compact list + details:** phone cards show the essentials and one action for that list (vote, mark watched, start a
   series, next episode, or ratings); tap a card for details (one description with a UA/EN switch, trailers, where to
@@ -59,7 +64,10 @@ A private, shared watchlist for Aleks and Alina.
 5. Run `supabase/features.sql`, then `supabase/notifications.sql`. For phone notifications, deploy
    `supabase/functions/notify` (JWT verification off — it checks its own secret), add `hook_secret`, `vapid_public`
    and `vapid_private` rows to `app_secrets`, and put the public key in `config.js` as `vapidPublicKey`.
-6. `.github/workflows/keepalive.yml` pings the database daily so the free Supabase project never pauses.
+6. For new-episode notifications, deploy `supabase/functions/series-watch` (JWT verification off) and run
+   `supabase/series-watch.sql` (adds three columns and a daily pg_cron job). To try it without changing anything, call the
+   function with the `x-hook-secret` header and the body `{"dry": true}` — it returns what it would announce.
+7. `.github/workflows/keepalive.yml` pings the database daily so the free Supabase project never pauses.
 
 ## Samsung Internet
 The page declares its own dark theme (`color-scheme: light dark` plus a `prefers-color-scheme: dark` rule), which is how

@@ -433,14 +433,28 @@
   }
   const watchedPatch = (f, on) => {
     const p = { watched: on, watched_at: on ? new Date().toISOString() : null };
-    if (on && f.media_type === "tv") Object.assign(p, { seen_s: airedSeasons(f) || f.next_s || null, next_s: null, next_e: null });
+    if (on && f.media_type === "tv") {
+      const la = f.tv_info && f.tv_info.last;
+      Object.assign(p, { seen_s: airedSeasons(f) || f.next_s || null, seen_e: la ? la.e : null, next_s: null, next_e: null });
+    }
     return p;
   };
+  // A watched series with something new: where to pick up. Unseen episodes of the season you stopped in come first
+  // (seen_e = last aired episode when you marked it watched); otherwise episode 1 of the next season.
+  function resumeOf(f) {
+    const la = f.tv_info && f.tv_info.last, aired = airedSeasons(f);
+    if (!f.watched || !f.seen_s || !la) return null;
+    const cur = ((f.tv_info && f.tv_info.seasons) || []).find((x) => x.s === f.seen_s);
+    const moreInSeen = f.seen_e != null && (la.s === f.seen_s ? la.e > f.seen_e : !!(cur && cur.e > f.seen_e));
+    if (moreInSeen) return { s: f.seen_s, e: f.seen_e + 1 };
+    return aired > f.seen_s ? { s: f.seen_s + 1, e: 1 } : null;
+  }
   function seasonBadgeHTML(f) {
     if (f.media_type !== "tv" || !f.tv_info) return "";
     const nx = f.tv_info.next, aired = airedSeasons(f);
     if (f.watched) {
       if (f.seen_s && aired > f.seen_s) return `<span class="sbadge hot">${T("Новий сезон {n}", { n: aired })}</span>`;
+      if (resumeOf(f)) return `<span class="sbadge hot">${T("Нові серії")}</span>`;
       if (nx && nx.e === 1 && nx.s > (f.seen_s || aired)) return `<span class="sbadge">${T("Сезон {s} · {d}", { s: nx.s, d: fmtDate(nx.d) })}</span>`;
       return "";
     }
@@ -456,9 +470,8 @@
   function startHTML(f) {
     if (f.media_type !== "tv") return "";
     if (f.watched) {
-      const aired = airedSeasons(f);
-      return f.seen_s && aired > f.seen_s
-        ? `<button type="button" class="startbtn" data-act="newseason" data-id="${f.id}">${PLAY}${T("Дивитись сезон {n}", { n: f.seen_s + 1 })}</button>` : "";
+      const r = resumeOf(f);
+      return r ? `<button type="button" class="startbtn" data-act="newseason" data-id="${f.id}">${PLAY}${r.s === f.seen_s ? T("Дивитись далі") : T("Дивитись сезон {n}", { n: r.s })}</button>` : "";
     }
     return f.next_s == null ? `<button type="button" class="startbtn" data-act="start" data-id="${f.id}">${PLAY}${T("Почали дивитись")}</button>` : "";
   }
@@ -1395,7 +1408,8 @@
     }
     else if (act === "start" || act === "newseason") {
       const f = films.find((x) => x.id === id); if (!f) return;
-      const patch = act === "start" ? { next_s: 1, next_e: 1 } : { watched: false, watched_at: null, next_s: (f.seen_s || 0) + 1, next_e: 1 };
+      const r = act === "newseason" && (resumeOf(f) || { s: (f.seen_s || 0) + 1, e: 1 });
+      const patch = act === "start" ? { next_s: 1, next_e: 1 } : { watched: false, watched_at: null, next_s: r.s, next_e: r.e };
       patchFilm(id, patch).then((ok) => { if (ok && tab !== "watching") toast(T("«{t}» тепер у «Дивимось»", { t: titleOf(f) }), { label: T("Відкрити"), run: () => selectTab("watching") }); });
     }
     else if (act === "ep-done") {
